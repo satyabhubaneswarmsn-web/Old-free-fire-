@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public nostalgic gamer profile card for Free Fire Old Era players (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "ign": { "type": "string", "description": "In-game name (2-24 chars)." },
+        "ffUid": { "type": "string", "description": "Free Fire player UID (5-15 chars)." },
+        "bio": { "type": "string", "description": "Optional veteran bio (max 240 chars)." },
+        "eraYear": { "type": "string", "enum": ["2018", "2019", "2020", "2021", "2022"], "description": "Year player started." },
+        "server": { "type": "string", "enum": ["IND", "BD", "ID", "BR", "SG", "TH", "EU", "NA", "OTHER"], "description": "Game server region." },
+        "favoriteMap": { "type": "string", "description": "Favorite classic map." },
+        "favoriteWeapon": { "type": "string", "description": "Favorite old era weapon." },
+        "rankPeak": { "type": "string", "description": "Highest rank achieved." },
+        "photoData": { "type": "string", "description": "Optional compressed base64 JPEG data URI or URL." },
+        "role": { "type": "string", "enum": ["PLAYER", "ADMIN"], "description": "Server-protected role." },
+        "verified": { "type": "boolean", "description": "Admin-granted verified veteran badge." },
+        "banned": { "type": "boolean", "description": "Admin moderation flag." },
+        "postsCount": { "type": "integer", "description": "Total memories posted." },
+        "likesReceived": { "type": "integer", "description": "Total likes received." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "ign", "ffUid", "eraYear", "server", "favoriteMap", "favoriteWeapon", "rankPeak", "role", "verified", "banned", "postsCount", "likesReceived", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated private account settings and PII for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "email": { "type": "string", "description": "Authenticated email address." },
+        "notifyComments": { "type": "boolean", "description": "Comment alert toggle." },
+        "notifyAnnouncements": { "type": "boolean", "description": "Announcement alert toggle." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp." }
+      },
+      "required": ["userId", "email", "notifyComments", "notifyAnnouncements", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification stored under user subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Recipient UID." },
+        "actorUid": { "type": "string", "description": "Sender UID." },
+        "actorName": { "type": "string", "description": "Sender display name." },
+        "type": { "type": "string", "enum": ["LIKE", "COMMENT", "ANNOUNCEMENT", "VERIFIED", "SYSTEM"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "targetId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "actorUid", "actorName", "type", "title", "body", "read", "createdAt"]
+    },
+    "ArchiveItem": {
+      "title": "ArchiveItem",
+      "description": "Admin-curated 2018-2022 archive item (players, bundles, maps, weapons, videos, events).",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "category": { "type": "string", "enum": ["PLAYER", "BUNDLE", "MAP", "WEAPON", "VIDEO", "EVENT"] },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "description": { "type": "string" },
+        "eraYear": { "type": "string", "enum": ["2018", "2019", "2020", "2021", "2022"] },
+        "rarity": { "type": "string" },
+        "statPrimary": { "type": "string" },
+        "statSecondary": { "type": "string" },
+        "externalUrl": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "mediaData": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "likesCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "HIDDEN"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "category", "title", "description", "eraYear", "featured", "likesCount", "status", "createdAt", "updatedAt"]
+    },
+    "MemoryPost": {
+      "title": "MemoryPost",
+      "description": "Community nostalgic photo, video highlight, or story post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorVerified": { "type": "boolean" },
+        "title": { "type": "string" },
+        "caption": { "type": "string" },
+        "eraYear": { "type": "string", "enum": ["2018", "2019", "2020", "2021", "2022"] },
+        "mediaType": { "type": "string", "enum": ["PHOTO", "VIDEO", "TEXT"] },
+        "mediaData": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "localVideoUri": { "type": "string" },
+        "videoDurationSec": { "type": "integer" },
+        "tags": { "type": "array" },
+        "status": { "type": "string", "enum": ["ACTIVE", "FLAGGED", "REMOVED"] },
+        "featured": { "type": "boolean" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "authorName", "authorVerified", "title", "caption", "eraYear", "mediaType", "status", "featured", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "MemoryLike": {
+      "title": "MemoryLike",
+      "description": "Per-user like marker on a memory post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "MemoryComment": {
+      "title": "MemoryComment",
+      "description": "Comment on a community memory post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorVerified": { "type": "boolean" },
+        "memoryStatus": { "type": "string", "enum": ["ACTIVE", "REMOVED"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "authorName", "authorVerified", "memoryStatus", "text", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Community chat message inside an era channel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorEra": { "type": "string", "enum": ["2018", "2019", "2020", "2021", "2022"] },
+        "authorVerified": { "type": "boolean" },
+        "room": { "type": "string", "enum": ["ALL", "OLD_ERA", "RANK_SQUAD", "MEMORIES"] },
+        "text": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "REMOVED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "authorName", "authorEra", "authorVerified", "room", "text", "status", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official admin announcement for Old Era events and notices.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "tag": { "type": "string", "enum": ["EVENT", "ARCHIVE", "COMMUNITY", "ALERT"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "title", "body", "tag", "status", "pinned", "createdAt", "updatedAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "User-submitted moderation report reviewed in Admin Panel.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["MEMORY", "CHAT", "USER"] },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": "object",
+      "description": "Trusted admin UID registry managed out-of-band."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public player profiles for Search Players and community attribution."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII and notification preferences."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Per-user real-time notification feed."
+    },
+    "/archive_items/{itemId}": {
+      "schema": { "$ref": "#/entities/ArchiveItem" },
+      "description": "Admin-managed archive items across Players, Bundles, Maps, Weapons, Videos, and Events."
+    },
+    "/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryPost" },
+      "description": "Community nostalgic photo/video memory feed."
+    },
+    "/memories/{memoryId}/likes/{likerUid}": {
+      "schema": { "$ref": "#/entities/MemoryLike" },
+      "description": "Per-user like markers for memory posts."
+    },
+    "/memories/{memoryId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/MemoryComment" },
+      "description": "Comments on memory posts with denormalized memoryStatus."
+    },
+    "/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Global era community chat messages."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin-broadcast announcements."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Moderation reports for Admin Panel review."
+    }
+  }
+}

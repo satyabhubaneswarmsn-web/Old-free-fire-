@@ -1,0 +1,408 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Zero-cost token check (safe for allow list rules)
+    function isAdminToken() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'satya.bhubaneswar.msn@gmail.com' &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Full admin check for single-document reads and writes
+    function isAdmin() {
+      return isAdminToken() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidEra(era) {
+      return era in ['2018', '2019', '2020', '2021', '2022'];
+    }
+
+    function isValidServer(server) {
+      return server in ['IND', 'BD', 'ID', 'BR', 'SG', 'TH', 'EU', 'NA', 'OTHER'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.ign is string && data.ign.size() >= 2 && data.ign.size() <= 24 &&
+        data.ffUid is string && data.ffUid.size() >= 5 && data.ffUid.size() <= 15 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+        isValidEra(data.eraYear) &&
+        isValidServer(data.server) &&
+        data.favoriteMap is string && data.favoriteMap.size() >= 1 && data.favoriteMap.size() <= 40 &&
+        data.favoriteWeapon is string && data.favoriteWeapon.size() >= 1 && data.favoriteWeapon.size() <= 40 &&
+        data.rankPeak is string && data.rankPeak.size() >= 1 && data.rankPeak.size() <= 40 &&
+        (!('photoData' in data) || (data.photoData is string && data.photoData.size() <= 220000)) &&
+        data.role in ['PLAYER', 'ADMIN'] &&
+        data.verified is bool &&
+        data.banned is bool &&
+        data.postsCount is int && data.postsCount >= 0 &&
+        data.likesReceived is int && data.likesReceived >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPrivate(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.notifyComments is bool &&
+        data.notifyAnnouncements is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 40 &&
+        data.type in ['LIKE', 'COMMENT', 'ANNOUNCEMENT', 'VERIFIED', 'SYSTEM'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 240 &&
+        (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+        data.read is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidArchiveItem(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.category in ['PLAYER', 'BUNDLE', 'MAP', 'WEAPON', 'VIDEO', 'EVENT'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 120)) &&
+        data.description is string && data.description.size() >= 4 && data.description.size() <= 1000 &&
+        isValidEra(data.eraYear) &&
+        (!('rarity' in data) || (data.rarity is string && data.rarity.size() <= 30)) &&
+        (!('statPrimary' in data) || (data.statPrimary is string && data.statPrimary.size() <= 60)) &&
+        (!('statSecondary' in data) || (data.statSecondary is string && data.statSecondary.size() <= 60)) &&
+        (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 400)) &&
+        (!('imageKey' in data) || (data.imageKey is string && data.imageKey.size() <= 60)) &&
+        (!('mediaData' in data) || (data.mediaData is string && data.mediaData.size() <= 240000)) &&
+        data.featured is bool &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.status in ['ACTIVE', 'HIDDEN'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+        data.authorVerified is bool &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 500 &&
+        isValidEra(data.eraYear) &&
+        data.mediaType in ['PHOTO', 'VIDEO', 'TEXT'] &&
+        (!('mediaData' in data) || (data.mediaData is string && data.mediaData.size() <= 280000)) &&
+        (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 400)) &&
+        (!('localVideoUri' in data) || (data.localVideoUri is string && data.localVideoUri.size() <= 400)) &&
+        (!('videoDurationSec' in data) || (data.videoDurationSec is int && data.videoDurationSec >= 0 && data.videoDurationSec <= 3600)) &&
+        (!('tags' in data) || (data.tags is list && data.tags.size() <= 5 && (data.tags.size() == 0 || data.tags[0] is string))) &&
+        data.status in ['ACTIVE', 'FLAGGED', 'REMOVED'] &&
+        data.featured is bool &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.commentsCount is int && data.commentsCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLike(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidComment(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+        data.authorVerified is bool &&
+        data.memoryStatus in ['ACTIVE', 'REMOVED'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+        isValidEra(data.authorEra) &&
+        data.authorVerified is bool &&
+        data.room in ['ALL', 'OLD_ERA', 'RANK_SQUAD', 'MEMORIES'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 400 &&
+        data.status in ['ACTIVE', 'REMOVED'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.body is string && data.body.size() >= 4 && data.body.size() <= 500 &&
+        data.tag in ['EVENT', 'ARCHIVE', 'COMMUNITY', 'ALERT'] &&
+        data.status in ['ACTIVE', 'ARCHIVED'] &&
+        data.pinned is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+        data.targetType in ['MEMORY', 'CHAT', 'USER'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.reason is string && data.reason.size() >= 4 && data.reason.size() <= 300 &&
+        data.status in ['OPEN', 'RESOLVED', 'DISMISSED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ADMINS ROSTER ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdminToken());
+      allow list: if isAdminToken();
+      allow write: if false; // Managed via console or trusted server only
+    }
+
+    // --- USER PROFILES (PUBLIC GAMER CARDS, NO PII) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && (existing().banned == false || existing().userId == request.auth.uid || isAdminToken());
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'ign', 'ffUid', 'eraYear', 'server', 'favoriteMap', 'favoriteWeapon', 'rankPeak', 'role', 'verified', 'banned', 'postsCount', 'likesReceived', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'ign', 'ffUid', 'bio', 'eraYear', 'server', 'favoriteMap', 'favoriteWeapon', 'rankPeak', 'photoData', 'role', 'verified', 'banned', 'postsCount', 'likesReceived', 'createdAt', 'updatedAt']) &&
+        (isAdmin() || (incoming().role == 'PLAYER' && incoming().verified == false && incoming().banned == false));
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().verified == existing().verified &&
+            incoming().banned == existing().banned &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ign', 'ffUid', 'bio', 'eraYear', 'server', 'favoriteMap', 'favoriteWeapon', 'rankPeak', 'photoData', 'postsCount', 'updatedAt'])) ||
+          (isSignedIn() &&
+            incoming().likesReceived >= 0 &&
+            (incoming().likesReceived == existing().likesReceived + 1 || incoming().likesReceived == existing().likesReceived - 1) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesReceived', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // --- PII ISOLATED SUBCOLLECTION ---
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdminToken();
+        allow create: if isValidId(userId) && isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'email', 'notifyComments', 'notifyAnnouncements', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'email', 'notifyComments', 'notifyAnnouncements', 'updatedAt']);
+        allow update: if isValidId(userId) && isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'notifyComments', 'notifyAnnouncements', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+
+      // --- USER NOTIFICATIONS SUBCOLLECTION ---
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdminToken();
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(notificationId) &&
+          isValidNotification(incoming()) &&
+          incoming().userId == userId &&
+          incoming().actorUid == request.auth.uid &&
+          incoming().read == false &&
+          incoming().keys().hasAll(['userId', 'actorUid', 'actorName', 'type', 'title', 'body', 'read', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'actorUid', 'actorName', 'type', 'title', 'body', 'targetId', 'read', 'createdAt']);
+        allow update: if isValidId(userId) && isValidId(notificationId) &&
+          isValidNotification(incoming()) && (
+            isAdmin() ||
+            (isOwner(userId) &&
+              incoming().userId == existing().userId &&
+              incoming().createdAt == existing().createdAt &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+          );
+        allow delete: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- ARCHIVE ITEMS (OLD PLAYERS, BUNDLES, MAPS, WEAPONS, VIDEOS, EVENTS) ---
+    match /archive_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (existing().status == 'ACTIVE' || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'ACTIVE' || isAdminToken());
+      allow create: if isValidId(itemId) &&
+        isValidArchiveItem(incoming()) &&
+        isAdmin() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().keys().hasAll(['authorId', 'category', 'title', 'description', 'eraYear', 'featured', 'likesCount', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['authorId', 'category', 'title', 'subtitle', 'description', 'eraYear', 'rarity', 'statPrimary', 'statSecondary', 'externalUrl', 'imageKey', 'mediaData', 'featured', 'likesCount', 'status', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() && isValidId(itemId) &&
+        isValidArchiveItem(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().status == 'ACTIVE' &&
+            (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']))
+        );
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // --- COMMUNITY MEMORIES (PHOTO & VIDEO UPLOADS) ---
+    match /memories/{memoryId} {
+      allow get: if isSignedIn() && isValidId(memoryId) &&
+        (existing().status == 'ACTIVE' || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().status == 'ACTIVE' || existing().userId == request.auth.uid || isAdminToken());
+
+      allow create: if isSignedIn() && isValidId(memoryId) &&
+        isValidMemory(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'ACTIVE' &&
+        incoming().likesCount == 0 &&
+        incoming().commentsCount == 0 &&
+        (incoming().featured == false || isAdmin()) &&
+        incoming().keys().hasAll(['userId', 'authorName', 'authorVerified', 'title', 'caption', 'eraYear', 'mediaType', 'status', 'featured', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'authorName', 'authorVerified', 'title', 'caption', 'eraYear', 'mediaType', 'mediaData', 'videoUrl', 'localVideoUri', 'videoDurationSec', 'tags', 'status', 'featured', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() && isValidId(memoryId) &&
+        isValidMemory(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().status != 'REMOVED' && existing().userId == request.auth.uid &&
+            incoming().status == existing().status &&
+            incoming().featured == existing().featured &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'eraYear', 'tags', 'videoUrl', 'updatedAt'])) ||
+          (existing().status == 'ACTIVE' &&
+            (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])) ||
+          (existing().status == 'ACTIVE' &&
+            (incoming().commentsCount == existing().commentsCount + 1 || incoming().commentsCount == existing().commentsCount - 1) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt'])) ||
+          (existing().status == 'ACTIVE' &&
+            incoming().status == 'FLAGGED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(memoryId) && (existing().userId == request.auth.uid || isAdmin());
+
+      // Likes subcollection
+      match /likes/{likerUid} {
+        allow get: if isSignedIn() && isValidId(memoryId) && isValidId(likerUid);
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+        allow create: if isSignedIn() && isValidId(memoryId) && isValidId(likerUid) &&
+          request.auth.uid == likerUid &&
+          isValidLike(incoming()) &&
+          incoming().userId == likerUid &&
+          incoming().keys().hasAll(['userId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'createdAt']);
+        allow delete: if isValidId(memoryId) && isValidId(likerUid) && (request.auth.uid == likerUid || isAdmin());
+      }
+
+      // Comments subcollection
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(memoryId) && isValidId(commentId);
+        allow list: if isSignedIn() && (existing().memoryStatus == 'ACTIVE' || isAdminToken());
+        allow create: if isSignedIn() && isValidId(memoryId) && isValidId(commentId) &&
+          isValidComment(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().memoryStatus == 'ACTIVE' &&
+          incoming().keys().hasAll(['userId', 'authorName', 'authorVerified', 'memoryStatus', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'authorName', 'authorVerified', 'memoryStatus', 'text', 'createdAt']);
+        allow update: if isValidId(memoryId) && isValidId(commentId) && isAdmin() && isValidComment(incoming());
+        allow delete: if isValidId(memoryId) && isValidId(commentId) && (existing().userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // --- COMMUNITY CHAT ---
+    match /chat_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && (existing().status == 'ACTIVE' || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'ACTIVE' || isAdminToken());
+      allow create: if isSignedIn() && isValidId(messageId) &&
+        isValidChatMessage(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'ACTIVE' &&
+        incoming().keys().hasAll(['userId', 'authorName', 'authorEra', 'authorVerified', 'room', 'text', 'status', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'authorName', 'authorEra', 'authorVerified', 'room', 'text', 'status', 'createdAt']);
+      allow update: if isValidId(messageId) && isAdmin() && isValidChatMessage(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(messageId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- OFFICIAL ANNOUNCEMENTS ---
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().status == 'ACTIVE' || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'ACTIVE' || isAdminToken());
+      allow create: if isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        isAdmin() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().keys().hasAll(['authorId', 'title', 'body', 'tag', 'status', 'pinned', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['authorId', 'title', 'body', 'tag', 'status', 'pinned', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        isAdmin() &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'tag', 'status', 'pinned', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // --- MODERATION REPORTS ---
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().reporterId == request.auth.uid));
+      allow list: if isAdminToken() || (isSignedIn() && existing().reporterId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        isAdmin() &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+  }
+}
